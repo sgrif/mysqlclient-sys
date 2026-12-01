@@ -185,7 +185,11 @@ jobs:
         if: ${{ runner.os == 'Windows' && matrix.target == 'mariadb' }}
         shell: bash
         run: |
-          curl -L https://archive.mariadb.org/mariadb-11.5.2/winx64-packages/mariadb-11.5.2-winx64.zip -o library.zip
+          curl -fsSL --retry 5 --retry-all-errors "https://downloads.mariadb.org/rest-api/mariadb/11.8"  | jq '.releases | to_entries[0].value' > latest-mariadb.txt
+          URL=$(jq -r '(.files[]) | select(.file_name | endswith("winx64.zip")) | .file_download_url' < latest-mariadb.txt)
+          echo MYSQLCLIENT_VERSION=$(jq -r '.release_id' < latest-mariadb.txt) >> "$GITHUB_ENV"
+          rm latest-mariadb.txt
+          curl -L "$URL" -o library.zip
           unzip library.zip
 
       - name: Set variables for mysql (Windows)
@@ -206,12 +210,11 @@ jobs:
         env:
           WORKSPACE: ${{ github.workspace }}
         run: |
-          echo "MYSQLCLIENT_LIB_DIR=$WORKSPACE/mariadb-11.5.2-winx64/lib/" >> $GITHUB_ENV
-          echo "MYSQLCLIENT_INCLUDE_DIR=$WORKSPACE/mariadb-11.5.2-winx64/include/mysql/" >> $GITHUB_ENV
-          echo "MYSQLCLIENT_VERSION=11.5.2" >> $GITHUB_ENV
+          echo "MYSQLCLIENT_LIB_DIR=$WORKSPACE/mariadb-${MYSQLCLIENT_VERSION}-winx64/lib/" >> $GITHUB_ENV
+          echo "MYSQLCLIENT_INCLUDE_DIR=$WORKSPACE/mariadb-${MYSQLCLIENT_VERSION}-winx64/include/mysql/" >> $GITHUB_ENV
           echo "MYSQLCLIENT_LIBNAME=mariadbclient" >> $GITHUB_ENV
-          dir ./mariadb-11.5.2-winx64/lib
-          dir ./mariadb-11.5.2-winx64/include
+          dir ./mariadb-${MYSQLCLIENT_VERSION}-winx64/lib
+          dir ./mariadb-${MYSQLCLIENT_VERSION}-winx64/include
 
       - name: Windows setup (bundled)
         if: ${{ runner.os == 'Windows' && startsWith(matrix.features, 'bundled') }}
